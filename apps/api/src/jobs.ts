@@ -20,6 +20,14 @@ export async function bootstrap() {
     const email = (process.env.ADMIN_EMAIL || "admin@jippronex.com").toLowerCase();
     await db.insert(S.adminUsers).values({ name: "Super Admin", email, passwordHash: await bcrypt.hash(process.env.ADMIN_PASSWORD || "Admin@123", 10), role: "SUPER_ADMIN" });
     console.log(`Created super admin ${email}`);
+  } else if (process.env.ADMIN_PASSWORD) {
+    // Keep the super admin's password in sync with the ADMIN_PASSWORD variable, so rotating it on Railway takes effect.
+    const email = (process.env.ADMIN_EMAIL || "admin@jippronex.com").toLowerCase();
+    const [sa] = await db.select().from(S.adminUsers).where(eq(S.adminUsers.email, email));
+    if (sa && !(await bcrypt.compare(process.env.ADMIN_PASSWORD, sa.passwordHash))) {
+      await db.update(S.adminUsers).set({ passwordHash: await bcrypt.hash(process.env.ADMIN_PASSWORD, 10), active: true }).where(eq(S.adminUsers.id, sa.id));
+      console.log(`Super admin password updated from ADMIN_PASSWORD`);
+    }
   }
 }
 
