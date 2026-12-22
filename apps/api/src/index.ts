@@ -20,6 +20,11 @@ app.use(express.json({ limit: "8mb", verify: (req: any, _res, buf) => { if (req.
 app.use(express.urlencoded({ extended: false }));
 app.use(morgan(process.env.NODE_ENV === "production" ? "tiny" : "dev"));
 
+// Kill switch: APP_LOCKED=true blocks the whole product (app, CRM, admin, payment pages). Data is untouched.
+app.use((req, res, next) => {
+  if (process.env.APP_LOCKED !== "true" || req.path === "/health") return next();
+  res.status(503).json({ error: "JipproBill is temporarily unavailable. Please try again later." });
+});
 app.get("/", (_req, res) => res.json({ name: "JipproBill API", docs: "/health" }));
 app.use(publicRouter);
 app.use("/api/auth", authRouter);
